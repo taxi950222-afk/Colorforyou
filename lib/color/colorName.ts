@@ -34,8 +34,8 @@ const NAME_TABLE: Record<Family, Record<Depth, Record<Intensity, readonly string
   },
   amber: {
     deep: { mute: ["暮铜", "金砂"], plain: ["琥珀", "金砂"], vivid: ["琥珀", "金砂"] },
-    mid: { mute: ["金砂", "雾杏"], plain: ["金砂", "琥珀"], vivid: ["琥珀", "青柠"] },
-    light: { mute: ["雾杏", "金砂"], plain: ["金砂", "青柠"], vivid: ["青柠", "琥珀"] },
+    mid: { mute: ["金砂", "雾杏"], plain: ["金砂", "琥珀"], vivid: ["琥珀", "金砂"] },
+    light: { mute: ["雾杏", "金砂"], plain: ["金砂", "琥珀"], vivid: ["琥珀", "金砂"] },
   },
   lime: {
     deep: { mute: ["苔原", "暮林"], plain: ["苔原", "青柠"], vivid: ["青柠", "森林"] },

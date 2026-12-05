@@ -3,22 +3,28 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { scoresToPersonalColor } from "@/lib/color/colorEngine";
-import { DIMENSION_EN, DIMENSION_LABELS } from "@/lib/copy/dimensions";
+import {
+  relativeLuminanceFromRgb,
+  scoresToPersonalColor,
+} from "@/lib/color/colorEngine";
 import {
   getQuizDraftServerSnapshot,
   getQuizDraftSnapshot,
   subscribeQuizDraft,
 } from "@/lib/quiz/draft";
 import { buildResultFromAnswers } from "@/lib/result/buildResult";
+import { BRAND_MARK } from "@/lib/copy/brand";
 import { routes } from "@/lib/routes";
 
 const DISC = 224;
 const PAINT = 360;
 const CORE_INSET = (PAINT - DISC) / 2;
-const FULL_MS = 4000;
-const REDUCED_MS = 800;
-const TRAVEL = 3.35;
+const SLOW = 2;
+const FULL_BASE_MS = 4000 * SLOW;
+const FULL_MS = 6000;
+const PACE = FULL_MS / FULL_BASE_MS;
+const REDUCED_MS = 800 * SLOW * PACE;
+const TRAVEL = 3.35 * SLOW * PACE;
 const START_RADIUS = 86;
 const EASE_DRIFT: [number, number, number, number] = [0.22, 0.08, 0.18, 1];
 const EASE_MELT: [number, number, number, number] = [0.45, 0, 0.2, 1];
@@ -66,10 +72,9 @@ export function ColorGenerating() {
             : scoresToPersonalColor(0, 0, result.scores.blueScore);
       return {
         key,
-        name: DIMENSION_LABELS[key],
-        english: DIMENSION_EN[key],
         hex: personal.hex,
-        labelColor: personal.oklch.l > 0.62 ? "#111113" : "#f4f4f5",
+        labelColor:
+          relativeLuminanceFromRgb(personal.rgb) > 0.45 ? "#111113" : "#f4f4f5",
         x: point.x,
         y: point.y,
       };
@@ -98,7 +103,7 @@ export function ColorGenerating() {
   }, [isClient, result, router, totalMs]);
 
   return (
-    <div className="flex min-h-dvh w-full max-w-[100vw] flex-col overflow-x-clip bg-background text-foreground">
+    <div className="relative flex min-h-dvh w-full max-w-[100vw] flex-col overflow-x-clip bg-background text-foreground">
       <main
         className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-1 flex-col items-center px-5 sm:max-w-xl"
         style={{
@@ -106,29 +111,8 @@ export function ColorGenerating() {
           paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
         }}
       >
-        <div className="relative z-10 flex w-full justify-center gap-6 pt-4 sm:gap-8">
-          {sources.map((source) => (
-            <div key={source.key} className="flex flex-col items-center gap-1.5">
-              <div
-                className="h-10 w-10 rounded-full"
-                style={{ backgroundColor: source.hex }}
-                aria-hidden="true"
-              />
-              <p className="text-sm">
-                {source.name}
-                <span className="ml-1.5 text-[11px] tracking-wide text-muted">
-                  {source.english}
-                </span>
-              </p>
-              <p className="font-mono text-[11px] tracking-wide text-muted">
-                {source.hex}
-              </p>
-            </div>
-          ))}
-        </div>
-
         <div
-          className="relative min-h-[520px] w-full flex-1 overflow-visible"
+          className="relative min-h-0 w-full flex-1 overflow-visible"
           style={{ isolation: "isolate" }}
           aria-hidden="true"
         >
@@ -145,8 +129,8 @@ export function ColorGenerating() {
             initial={{ opacity: 0, scale: 0.72 }}
             animate={{ opacity: 0.7, scale: 1.08 }}
             transition={{
-              duration: reduceMotion ? 0.25 : 2.4,
-              delay: reduceMotion ? 0 : 1.1,
+              duration: (reduceMotion ? 0.25 : 2.4) * SLOW * PACE,
+              delay: (reduceMotion ? 0 : 1.1) * SLOW * PACE,
               ease: "easeInOut",
             }}
           />
@@ -162,8 +146,8 @@ export function ColorGenerating() {
             initial={{ opacity: 0, scale: 0.82 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{
-              duration: reduceMotion ? 0.25 : 2.1,
-              delay: reduceMotion ? 0 : 1.45,
+              duration: (reduceMotion ? 0.25 : 2.1) * SLOW * PACE,
+              delay: (reduceMotion ? 0 : 1.45) * SLOW * PACE,
               ease: "easeInOut",
             }}
           />
@@ -180,15 +164,15 @@ export function ColorGenerating() {
           ))}
         </div>
 
-        <p className="text-center text-[15px] text-muted">
-          正在生成您的专属颜色。
+        <p className="text-center text-[17px] font-medium tracking-wide text-foreground">
+          正根据三色分数合成专属颜色……
         </p>
         <div
-          className="mt-3 mb-8 h-1 w-44 overflow-hidden rounded-full bg-border"
+          className="mt-3 mb-6 h-1 w-44 overflow-hidden rounded-full bg-border"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="正在生成您的专属颜色。"
+          aria-label="正根据三色分数合成专属颜色……"
         >
           <motion.div
             className="h-full rounded-full bg-foreground"
@@ -197,6 +181,9 @@ export function ColorGenerating() {
             transition={{ duration, ease: "linear" }}
           />
         </div>
+        <p className="w-full text-right font-display text-[13px] font-normal italic leading-none tracking-[0.18em] text-muted">
+          {BRAND_MARK}
+        </p>
       </main>
     </div>
   );
@@ -236,13 +223,13 @@ function Orb({
       initial={{ x, y }}
       animate={{ x: 0, y: 0 }}
       transition={{
-        duration: reduced ? 0.2 : TRAVEL,
+        duration: reduced ? 0.2 * SLOW * PACE : TRAVEL,
         ease: EASE_DRIFT,
       }}
     >
       <motion.div
         className="absolute inset-0 rounded-full"
-        style={{ background: bloom, mixBlendMode: "plus-lighter" }}
+        style={{ background: bloom, mixBlendMode: "multiply" }}
         initial={{ opacity: 0.55, filter: "blur(12px)" }}
         animate={
           reduced
@@ -251,7 +238,7 @@ function Orb({
         }
         transition={
           reduced
-            ? { duration: 0.2 }
+            ? { duration: 0.2 * SLOW * PACE }
             : { duration: TRAVEL, times: [0, 0.4, 0.78, 1], ease: EASE_MELT }
         }
       />
@@ -259,7 +246,7 @@ function Orb({
         className="absolute rounded-full"
         style={{
           background: core,
-          mixBlendMode: "plus-lighter",
+          mixBlendMode: "multiply",
           inset: CORE_INSET,
         }}
         initial={{ opacity: 1, filter: "blur(0.6px)" }}
@@ -270,16 +257,20 @@ function Orb({
         }
         transition={
           reduced
-            ? { duration: 0.2 }
+            ? { duration: 0.2 * SLOW * PACE }
             : { duration: TRAVEL, times: [0, 0.42, 0.76, 1], ease: EASE_MELT }
         }
       />
       <motion.span
-        className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[14px] tracking-wide"
-        style={{ color: labelColor }}
+        className="pointer-events-none absolute flex items-center justify-center text-center font-mono text-[11px] leading-4 tracking-wide"
+        style={{ color: labelColor, inset: CORE_INSET }}
         initial={{ opacity: 1 }}
-        animate={{ opacity: 0 }}
-        transition={{ duration: reduced ? 0.15 : 1.55, ease: "easeOut" }}
+        animate={reduced ? { opacity: 0.2 } : { opacity: [1, 0.92, 0.45, 0] }}
+        transition={
+          reduced
+            ? { duration: 0.2 * SLOW * PACE }
+            : { duration: TRAVEL, times: [0, 0.42, 0.76, 1], ease: EASE_MELT }
+        }
       >
         {hex}
       </motion.span>

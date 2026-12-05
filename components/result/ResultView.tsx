@@ -1,21 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ScoreBars } from "@/components/result/ScoreBars";
 import { ShareActions } from "@/components/share/ShareActions";
+import { prominentInk } from "@/lib/color/theme";
+import { BRAND_MARK } from "@/lib/copy/brand";
 import {
   clearQuizDraft,
   getQuizDraftServerSnapshot,
   getQuizDraftSnapshot,
   subscribeQuizDraft,
 } from "@/lib/quiz/draft";
-import { buildResultFromAnswers } from "@/lib/result/buildResult";
+import { buildResultFromAnswers, type ChromaResult } from "@/lib/result/buildResult";
 import { routes } from "@/lib/routes";
 
 export function ResultView() {
   const router = useRouter();
   const leaving = useRef(false);
+  const captureRef = useRef<HTMLDivElement>(null);
   const isClient = useSyncExternalStore(subscribeAlways, () => true, () => false);
   const draft = useSyncExternalStore(
     subscribeQuizDraft,
@@ -26,11 +29,11 @@ export function ResultView() {
     () => (isClient ? buildResultFromAnswers(draft.answers) : null),
     [draft.answers, isClient],
   );
-  const held = useRef(result);
-  if (result) {
-    held.current = result;
+  const [held, setHeld] = useState<ChromaResult | null>(null);
+  if (result && result !== held) {
+    setHeld(result);
   }
-  const view = result ?? held.current;
+  const view = result ?? held;
 
   useEffect(() => {
     if (isClient && !result && !leaving.current) {
@@ -40,11 +43,19 @@ export function ResultView() {
 
   if (!view) {
     return (
-      <div className="min-h-dvh bg-[#070708] text-[#f4f4f5]" />
+      <div className="min-h-dvh bg-background text-foreground" />
     );
   }
 
-  const { color, name, scores, theme, copy } = view;
+  const { color, scores, theme, copy, persona } = view;
+  const nameInk = prominentInk(color, theme.background);
+  const detailLine = persona.detailDescription
+    ? `——${
+        persona.detailDescription.endsWith("。")
+          ? persona.detailDescription
+          : `${persona.detailDescription}。`
+      }`
+    : "";
 
   return (
     <div
@@ -54,62 +65,88 @@ export function ResultView() {
       <main
         className="mx-auto flex w-full max-w-[430px] flex-col px-5 sm:max-w-xl"
         style={{
-          paddingTop: "max(1.5rem, env(safe-area-inset-top))",
-          paddingBottom: "max(2rem, env(safe-area-inset-bottom))",
+          paddingTop: "max(0.75rem, env(safe-area-inset-top))",
+          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
         }}
       >
-        <p
-          className="pt-4 text-[11px] font-medium uppercase tracking-[0.28em]"
-          style={{ color: theme.muted }}
+        <div
+          ref={captureRef}
+          data-result-capture=""
+          style={{ backgroundColor: theme.background }}
         >
-          Your Personal Color
-        </p>
+        <p data-card-kicker="" className="hidden text-xs" style={{ color: theme.muted }} />
 
         <div
-          className="mt-6 h-52 w-full rounded-[28px] sm:h-64"
-          style={{ backgroundColor: color.hex }}
+          className="mt-2 h-24 w-full rounded-[22px]"
+          style={{
+            backgroundColor: color.hex,
+            boxShadow:
+              "inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -12px 20px rgba(58,46,40,0.12)",
+          }}
           aria-hidden="true"
         />
 
-        <p className="mt-8 text-sm" style={{ color: theme.muted }}>
-          你的颜色是
+        <p className="mt-3 font-display text-[15px] leading-6 tracking-wide" style={{ color: theme.text }}>
+          你的颜色
         </p>
-        <h1
-          className="mt-2 text-5xl font-semibold tracking-tight sm:text-6xl"
-          style={{ color: color.hex }}
-        >
-          {name}
-        </h1>
-        <p
-          className="mt-5 font-mono text-[2rem] leading-none tracking-wide sm:text-5xl"
-          style={{ color: color.hex }}
-        >
+        <p className="mt-0.5 font-mono text-[22px] font-medium leading-7 tracking-[0.04em]" style={{ color: color.hex }}>
           {color.hex}
         </p>
-        <p className="mt-3 font-mono text-xs leading-5" style={{ color: theme.muted }}>
-          RGB {color.rgb.r}, {color.rgb.g}, {color.rgb.b}
-          <br />
-          {color.oklchString}
+        <p className="mt-2 text-[15px] leading-6">接近颜色</p>
+        <p className="mt-0.5 font-display text-[29px] font-semibold leading-none tracking-tight" style={{ color: nameInk }}>{persona.exclusiveColorName}</p>
+        {detailLine ? (
+          <p className="mt-1.5 text-right text-[15px] italic leading-6" style={{ color: theme.muted }}>
+            {detailLine}
+          </p>
+        ) : null}
+        <p className="mt-1.5 text-left font-mono text-[15px] leading-6 tracking-wide" style={{ color: theme.muted }}>
+          {`RGB ${color.rgb.r}, ${color.rgb.g}, ${color.rgb.b}`}
         </p>
 
         <section
-          className="mt-10 rounded-[24px] p-5"
+          className="mt-3 rounded-2xl px-3 py-2.5"
           style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
         >
-          <h2 className="text-sm font-medium">你的色谱</h2>
-          <div className="mt-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-xs font-medium">你的色谱</h2>
+            <p className="text-[13px] font-medium leading-5">
+              <span style={{ color: "oklch(0.48 0.1 28)" }}>{persona.personaTitle}</span>
+              类型
+            </p>
+          </div>
+          <div className="mt-2">
             <ScoreBars scores={scores} />
           </div>
         </section>
 
-        <section className="mt-10 flex flex-col gap-5 text-[15px] leading-7">
-          <p>{copy.combo}</p>
-          <p>{copy.red}</p>
-          <p>{copy.green}</p>
-          <p>{copy.blue}</p>
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {persona.keywords.map((word) => (
+            <li
+              key={word}
+              className="rounded-full px-2.5 py-0.5 text-[13px] font-medium leading-5"
+              style={{
+                backgroundColor: theme.surface,
+                border: `1px solid ${theme.border}`,
+              }}
+            >
+              {word}
+            </li>
+          ))}
+        </ul>
+
+        <section className="mt-3 text-[13px] leading-5">
+          <h2 className="text-[15px] font-medium leading-6">个性寄语</h2>
+          <p className="mt-1 font-medium" style={{ color: nameInk }}>
+            {persona.closing}
+          </p>
         </section>
 
-        <ShareActions result={view} />
+        <section className="mt-3 text-[13px] leading-5">
+          <h2 className="text-[15px] font-medium leading-6">核心特征</h2>
+          <p className="mt-1 min-h-16">{persona.coreDescription}</p>
+        </section>
+        </div>
+        <ShareActions result={view} captureRef={captureRef} />
 
         <button
           type="button"
@@ -118,14 +155,20 @@ export function ResultView() {
             clearQuizDraft();
             router.replace(routes.quiz);
           }}
-          className="mt-3 inline-flex min-h-11 w-full touch-manipulation items-center justify-center rounded-full border px-6 text-[15px] font-medium"
+          className="mt-2 inline-flex min-h-11 w-full touch-manipulation items-center justify-center rounded-full border px-6 text-[15px] font-medium"
           style={{ borderColor: theme.border, color: theme.text }}
         >
           重新检测
         </button>
 
-        <p className="mt-12 text-[11px] leading-5" style={{ color: theme.muted }}>
+        <p className="mt-3 text-[11px] leading-4" style={{ color: theme.muted }}>
           {copy.disclaimer}
+        </p>
+        <p
+          className="mt-4 text-right font-display text-[13px] font-normal italic leading-none tracking-[0.18em]"
+          style={{ color: theme.muted }}
+        >
+          {BRAND_MARK}
         </p>
       </main>
     </div>
